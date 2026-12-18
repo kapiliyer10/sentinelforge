@@ -2,234 +2,311 @@
 
 ## 1. Purpose
 
-This document identifies potential threats against the
-simulated enterprise environment and SentinelForge itself.
+This document identifies threats against the simulated enterprise, its
+preventive access controls, monitoring and investigation services, and
+containment mechanisms. It establishes security requirements before the
+corresponding components are implemented.
 
-The objective is to establish security requirements before
-implementing the detection and response components.
+The model is intentionally scoped to a Docker-based laboratory using
+synthetic identities, credentials, records, and attack scenarios.
 
 ## 2. Assets to Protect
 
-| Asset                  | Description                        | Security Priority |
-| ---------------------- | ---------------------------------- | ----------------- |
-| Employee identities    | Employee accounts and sessions     | Critical          |
-| Internal applications  | Company APIs and services          | High              |
-| Customer records       | Synthetic confidential information | Critical          |
-| Network infrastructure | Internal communications            | High              |
-| Security events        | Collected monitoring information   | High              |
-| Incident database      | Alerts and investigation evidence  | High              |
-| AI assistant           | Investigation functionality        | High              |
-| Response engine        | Security action execution          | Critical          |
-| API credentials        | Service authentication secrets     | Critical          |
+| Asset | Description | Security Priority |
+| --- | --- | --- |
+| Employee identities | Synthetic accounts, credentials, and sessions | Critical |
+| Device and workload identities | Simulated endpoints and services | High |
+| Internal applications | Company APIs and services | High |
+| Customer records | Synthetic confidential information | Critical |
+| Database sessions | Connections and operations against the simulated database | Critical |
+| Policy definitions | Authorization rules and versions | Critical |
+| Policy enforcement state | Applied policy and revocation state at PEPs | Critical |
+| Network infrastructure | Internal communications and test connections | High |
+| Security events | Collected monitoring information | High |
+| Incident database | Alerts and investigation evidence | High |
+| AI assistant | Read-only investigation functionality | High |
+| Response engine | Security action execution | Critical |
+| API credentials | Service authentication secrets | Critical |
+| Audit records | Policy, investigation, and response history | High |
 
-## 3. Potential Threat Actors
+## 3. Threat Actors and Sources
 
 1. External attacker using phishing or compromised credentials.
 2. Attacker operating through an already compromised account.
 3. Malicious or compromised internal user.
-4. Attacker attempting unauthorized access to internal services.
-5. Malicious instructions embedded in logs or documents.
-6. Attacker attempting to manipulate AI-agent behaviour.
-7. Attacker attempting to compromise SentinelForge itself.
+4. Attacker attempting unauthorized application or database access.
+5. Attacker attempting bulk retrieval or data export.
+6. Attacker attempting to abuse stale or unavailable policy state.
+7. Attacker attempting to manipulate monitoring evidence or logs.
+8. Malicious instructions embedded in logs or documents.
+9. Attacker attempting to manipulate AI-agent behavior.
+10. Attacker attempting to compromise SentinelForge, a PEP, PDP, or response
+    component.
+11. Benign failures such as clock skew, network partitions, or unavailable
+    services that can create misleading security signals.
 
-These are threat scenarios, not assumptions that a
+These are threat scenarios and failure conditions, not assumptions that a
 particular attack will always occur.
 
-## 4. Initial Threat Scenarios
+## 4. Threat Scenarios and Required Controls
 
-### T01 - Credential Compromise
+### T01 - Credential or Session Compromise
 
-Threat:
-An attacker obtains access to an employee account.
+**Threat:** An attacker obtains a synthetic employee credential or session.
 
-Potential Impact:
-Unauthorized application and data access.
+**Potential impact:** Unauthorized application, database, or export access.
 
-Required Controls:
+**Required controls:**
 
-- Authentication monitoring.
-- Suspicious login detection.
-- Session monitoring.
-- Controlled account containment.
+- Authentication and authorization monitoring.
+- Session and device context at enforcement points.
+- Suspicious login and session-use detection.
+- Session revocation through an authenticated control path.
+- Controlled account restriction.
 
-### T02 - Unauthorized Privilege Escalation
+### T02 - Unauthorized Privilege or Resource Access
 
-Threat:
-An account attempts to obtain privileges beyond its
-authorized permissions.
+**Threat:** A principal requests an operation beyond its permissions.
 
-Potential Impact:
-Unauthorized access to internal resources.
+**Potential impact:** Unauthorized access, modification, or disclosure.
 
-Required Controls:
+**Required controls:**
 
-- Privilege-use monitoring.
-- Least-privilege access.
-- Privileged activity detection.
+- PEP before the protected operation executes.
+- Deterministic PDP decision using identity, device, resource, action,
+  permissions, and policy context.
+- Least privilege and deny-by-default behavior for sensitive resources.
+- Application and database authorization demonstrations.
+- Auditable allow and deny decisions.
 
-### T03 - Suspicious Internal Network Activity
+### T03 - Policy Bypass or Stale Enforcement State
 
-Threat:
-A compromised system communicates with unexpected
-internal services.
+**Threat:** A PEP uses stale, tampered, or incomplete policy, or a request
+avoids the enforcement boundary.
 
-Potential Impact:
-Internal reconnaissance or lateral movement.
+**Potential impact:** Unauthorized access despite an intended policy.
 
-Required Controls:
+**Required controls:**
 
-- Network monitoring.
-- Communication analysis.
-- Detection and event correlation.
+- Authenticated and integrity-protected policy distribution.
+- Policy version reporting and freshness checks.
+- Protected operation boundaries that cannot be bypassed by the client.
+- Fail-closed or approved emergency behavior for sensitive resources when
+  policy is unavailable.
+- High-risk policy changes require human approval and audit records.
 
-### T04 - Data Exfiltration
+### T04 - Suspicious Internal Network Activity
 
-Threat:
-An attacker attempts to transfer confidential records
-outside the simulated enterprise environment.
+**Threat:** A compromised system communicates with unexpected internal
+services.
 
-Potential Impact:
-Unauthorized disclosure of information.
+**Potential impact:** Reconnaissance, lateral movement, or access to protected
+resources.
 
-Required Controls:
+**Required controls:**
 
-- Data-access monitoring.
-- Network traffic analysis.
-- Unusual transfer detection.
+- Endpoint and network monitoring.
+- Communication and session correlation.
+- Controlled network blocking for approved laboratory actions.
+- Avoid treating a shared IP address as conclusive identity evidence.
 
-### T05 - Security Log Manipulation
+### T05 - Unusual Bulk Retrieval or Data Export
 
-Threat:
-An attacker attempts to modify, delete, or manipulate
-security records.
+**Threat:** A legitimate or compromised identity retrieves or exports an
+unusual volume of synthetic customer records.
 
-Potential Impact:
-Loss of investigation evidence and reduced visibility.
+**Potential impact:** Simulated data disclosure or loss of data minimization.
 
-Required Controls:
+**Required controls:**
 
-- Restricted log access.
-- Audit trails.
-- Integrity validation.
-- Protected storage.
+- Data-access and export PEPs.
+- Least-privilege query and export permissions.
+- Policy limits for bulk retrieval and controlled exports.
+- Monitoring of resource, session, identity, device, and volume context.
+- Explainable alerts and evidence preservation.
 
-### T06 - Prompt Injection
+### T06 - Coordinated Multi-Identity Activity
 
-Threat:
-Malicious instructions appear in content processed
-by the AI investigation assistant.
+**Threat:** Multiple accounts or sessions coordinate suspicious access or
+retrieval activity.
 
-Potential Impact:
-The AI may produce manipulated analysis or attempt
-unauthorized actions.
+**Potential impact:** Evasion of per-account thresholds and broader access.
 
-Required Controls:
+**Required controls:**
 
-- Treat external content as untrusted.
-- Separate instructions from collected evidence.
-- Restrict AI permissions.
-- Validate outputs.
+- Correlation across identities, devices, sessions, resources, and time.
+- Detection rules that do not rely exclusively on usernames or IP addresses.
+- Investigation of shared infrastructure as context rather than proof.
+- Evidence-linked explanations for coordination findings.
 
-### T07 - Unauthorized AI Tool Execution
+### T07 - Data Minimization or Raw Evidence Failure
 
-Threat:
-An AI agent requests an action outside its permissions.
+**Threat:** Logs or raw events contain credentials, tokens, personal data, or
+customer records and are retained or exposed unnecessarily.
 
-Potential Impact:
-Unauthorized access, disclosure, or system modification.
+**Potential impact:** Secondary disclosure through monitoring systems.
 
-Required Controls:
+**Required controls:**
 
-- Deterministic permission checks.
-- Tool allowlisting.
-- Action validation.
-- Human approval.
-- Audit logging.
+- Synthetic data only in the initial lab.
+- Source-specific collection allowlists and redaction before real integration.
+- Restricted access, encryption, retention limits, and audit logging.
+- Treat logs and raw evidence as untrusted content.
+- Do not expose raw payloads in error messages or AI prompts unnecessarily.
 
-### T08 - Response Engine Compromise
+### T08 - Security Log or Evidence Manipulation
 
-Threat:
-An attacker attempts to execute unauthorized
-containment actions through the response engine.
+**Threat:** An attacker modifies, deletes, replays, or fabricates event and
+policy decision records.
 
-Potential Impact:
-Legitimate systems or accounts may be disrupted.
+**Potential impact:** Loss of investigation evidence or false decisions.
 
-Required Controls:
+**Required controls:**
 
-- Separate response credentials.
-- Role-based authorization.
-- Approval requirements.
-- Action auditing.
-- Rollback where supported.
+- Restricted write and delete access.
+- Protected audit trails.
+- Event provenance and source identifiers.
+- Integrity validation and append-oriented storage where practical.
+- Duplicate and out-of-order event handling.
+
+### T09 - Prompt Injection and Malicious Evidence
+
+**Threat:** Malicious instructions appear in logs, documents, or event content
+processed by the AI investigation assistant.
+
+**Potential impact:** Manipulated analysis, disclosure, or attempted
+unauthorized action.
+
+**Required controls:**
+
+- Treat collected content as evidence, not instructions.
+- Separate system policy from event text.
+- Read-only initial AI access.
+- Deterministic validation for every tool or response request.
+- Human approval for sensitive actions.
+
+### T10 - Unauthorized AI Tool Execution
+
+**Threat:** An AI agent requests a tool or operation outside its permissions.
+
+**Potential impact:** Unauthorized access, disclosure, or system modification.
+
+**Required controls:**
+
+- Deterministic tool and resource allowlists.
+- PEP/PDP checks for tool operations.
+- Action validation and scope limits.
+- Human approval for sensitive operations.
+- Decision and execution audit records.
+
+### T11 - Response Engine Abuse or Misuse
+
+**Threat:** An attacker or faulty recommendation triggers account restriction,
+session termination, network blocking, or endpoint isolation without proper
+authorization.
+
+**Potential impact:** Disruption of legitimate laboratory services or loss of
+evidence.
+
+**Required controls:**
+
+- Separate response credentials and roles.
+- Deterministic authorization and human approval.
+- Explicit action scope and target validation.
+- Auditable execution results.
+- Rollback where technically supported.
+- Lab-only containment targets.
+
+### T12 - Availability, Clock, and Policy-Service Failure
+
+**Threat:** Clock drift, network partitions, unavailable PDPs, or unavailable
+event storage create false denials, false allows, or misleading timelines.
+
+**Potential impact:** Access disruption, unsafe sensitive-resource behavior, or
+incorrect investigation conclusions.
+
+**Required controls:**
+
+- Timezone-aware timestamps and source-clock quality indicators.
+- No requirement that source event time precede ingestion time.
+- Explicit per-resource policy failure behavior.
+- Fail-closed or approved emergency paths for sensitive operations.
+- Health monitoring and auditable failure events.
 
 ## 5. Trust Boundaries
 
-The system will maintain separate trust boundaries
-between:
+The system maintains separate trust boundaries between:
 
-1. Simulated enterprise systems.
-2. Security event ingestion.
-3. Detection and incident storage.
-4. AI investigation services.
-5. Response execution services.
-6. Analyst interfaces.
+1. Simulated enterprise systems and protected resources.
+2. PEPs and the protected operations they guard.
+3. PEPs, PDPs, and policy-management services.
+4. Security event ingestion and source systems.
+5. Detection, correlation, and incident storage.
+6. AI investigation services and collected evidence.
+7. Response execution and the systems it can affect.
+8. Analyst interfaces and administrative control paths.
 
-Information crossing these boundaries must be
-validated and authorized.
+Information and commands crossing these boundaries must be authenticated,
+validated, authorized, and auditable according to their risk.
 
 ## 6. Security Design Principles
 
 - Defense in depth.
-- Least privilege.
-- Secure defaults.
-- Input validation.
-- Authentication and authorization.
-- Data minimization.
-- Separation of duties.
-- Protected audit records.
-- Human oversight.
-- Fail-safe response behaviour.
+- Least privilege and data minimization.
+- Local enforcement for routine authorization.
+- Asynchronous monitoring and analytics.
+- Deterministic policy evaluation.
+- Explicit safe behavior during policy-service failure.
+- Input validation and secure defaults.
+- Evidence provenance and protected audit records.
+- Multi-signal identity and activity analysis.
+- Separation of duties and human oversight.
+- AI recommendations are never authorization.
+- No claim of guaranteed breach prevention.
 
-## 7. AI Security Requirements
-
-- AI investigation starts with read-only access.
-- AI-generated recommendations are not authorization.
-- Tool execution requires deterministic policy validation.
-- Untrusted documents and logs cannot override system
-  instructions or security policies.
-- Sensitive information must not be unnecessarily
-  transmitted to external AI services.
-- All approved response actions must be auditable.
-
-## 8. Laboratory Safety
+## 7. Laboratory Safety
 
 - Use Docker-based isolated environments.
-- Use synthetic accounts and records.
+- Use synthetic accounts, credentials, and records.
 - Test only authorized systems.
-- Never use real employee credentials.
+- Never use real employee credentials or customer information.
 - Avoid exposing test services publicly.
 - Do not perform uncontrolled external attack simulations.
-- Keep response actions confined to the laboratory.
+- Confine response actions to simulated laboratory targets.
 
-## 9. Initial Security Assumptions
+## 8. Implementation Status
 
-- All initial enterprise identities are synthetic.
-- The initial lab is controlled by the developer.
-- Security events may contain malformed or malicious data.
-- Detection rules may generate false positives.
-- AI-generated analysis may be inaccurate.
-- Security tools themselves may fail or become unavailable.
+### Implemented
 
-## 10. Limitations
+- Initial threat model and laboratory safety boundaries.
+- Validated normalized `SecurityEvent` model and tests.
 
-This initial threat model is a starting point and does
-not represent a complete assessment of a real financial
-institution.
+### Planned
 
-Further threat modelling will be required when adding
-new data sources, integrations, AI capabilities, and
-response mechanisms.
+- PEP/PDP prototype and policy failure behavior.
+- Authorization and data-access monitoring.
+- Application and database authorization controls.
+- Detection, correlation, incident management, and response controls.
 
-Threat scenarios and security controls will be updated
-throughout development.
+### Future Enhancements
+
+- Broader identity and device-posture signals.
+- Expanded policy lifecycle and distribution assurance.
+- More complete data classification and export policy.
+- Production-scale threat modelling and resilience review.
+
+## 9. Limitations and Open Questions
+
+This is not a complete assessment of a real financial institution. Further
+threat modelling is required when adding data sources, policy engines, AI
+capabilities, and response integrations.
+
+Open design questions include:
+
+- Which resource classes fail closed when PDP services are unavailable?
+- What policy cache freshness and emergency approval process are acceptable?
+- Which PEP/PDP boundary should be implemented first?
+- What identity and device signals are available in the laboratory?
+- Which synthetic data fields require export restrictions?
+- What event integrity and retention mechanism is sufficient for the lab?
+- How will policy and response actions be tested for safe rollback?
