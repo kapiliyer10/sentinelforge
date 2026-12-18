@@ -10,7 +10,9 @@ services:
         condition: service_healthy
 
   application:
-    image: nginx:1.30.9-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile
     environment:
       DATABASE_HOST: database
       DATABASE_PORT: "5432"
@@ -21,7 +23,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "wget -q --spider http://127.0.0.1/ && nc -z database 5432",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)\"",
         ]
       interval: 5s
       timeout: 3s

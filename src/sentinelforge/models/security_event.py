@@ -45,23 +45,14 @@ class Severity(StrEnum):
     CRITICAL = "critical"
 
 
-class SecurityEvent(BaseModel):
-    """A validated, normalized security event.
-
-    Source-specific evidence belongs in ``attributes`` or ``raw_event`` rather
-    than as new top-level fields.  This keeps the common schema stable while
-    retaining evidence for later investigation.
-    """
+class SecurityEventPayload(BaseModel):
+    """Validated event fields that may be supplied by an event source."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    event_id: UUID = Field(default_factory=uuid4)
     schema_version: str = Field(min_length=1, max_length=32)
     source_event_id: str | None = Field(default=None, min_length=1, max_length=256)
     occurred_at: datetime
-    ingested_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
     event_source: EventSource
     hostname: str | None = Field(default=None, min_length=1, max_length=255)
     event_type: EventType
@@ -82,7 +73,7 @@ class SecurityEvent(BaseModel):
         ),
     )
 
-    @field_validator("occurred_at", "ingested_at")
+    @field_validator("occurred_at")
     @classmethod
     def require_timezone_aware_timestamp(cls, value: datetime) -> datetime:
         """Reject timestamps whose UTC offset cannot be determined."""
@@ -133,4 +124,36 @@ class SecurityEvent(BaseModel):
             return
         raise ValueError("evidence values must be JSON-compatible")
 
-__all__ = ["EventSource", "EventType", "SecurityEvent", "Severity"]
+
+class SecurityEvent(SecurityEventPayload):
+    """A validated, normalized security event with server-owned fields.
+
+    Source-specific evidence belongs in ``attributes`` or ``raw_event`` rather
+    than as new top-level fields. This keeps the common schema stable while
+    retaining evidence for later investigation.
+    """
+
+    event_id: UUID = Field(default_factory=uuid4)
+    ingested_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+
+    @field_validator("ingested_at")
+    @classmethod
+    def require_timezone_aware_ingestion_timestamp(
+        cls, value: datetime
+    ) -> datetime:
+        """Reject ingestion timestamps whose UTC offset cannot be determined."""
+
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("timestamp must be timezone-aware")
+        return value
+
+
+__all__ = [
+    "EventSource",
+    "EventType",
+    "SecurityEvent",
+    "SecurityEventPayload",
+    "Severity",
+]
